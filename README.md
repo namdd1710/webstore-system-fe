@@ -28,4 +28,8 @@ The browser calls the NestJS API directly at the public `NEXT_PUBLIC_API_URL`. T
 - `npm run lint`
 - `npm run e2e` (install a Playwright browser with `npx playwright install chromium` first)
 
-The initial pages are scaffolding. Admin authentication and catalog workflows will be implemented in later phases.
+Public routes are implemented with MUI: the home page, searchable/filterable catalog, theme detail and order form, category catalog, contact form, and a standalone preview with desktop/tablet/mobile controls. All data views handle loading, empty results, unavailable APIs and retry. Public forms only show success after an accepted API response.
+
+`NEXT_PUBLIC_API_URL` defaults to `http://localhost:4000`. Include `/api/v1` in the variable when using the current NestJS scaffold. There is no mock catalog or fake submission success in the app. Backend availability is not required to render the public pages.
+
+See [public shop integration](docs/public-shop.md) for API shapes, query parameters, demo URLs, verification, and remaining backend dependencies. Admin routes are owned separately.
