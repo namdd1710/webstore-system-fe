@@ -1,12 +1,5 @@
-import { Typography } from '@mui/material';
+import { redirect } from 'next/navigation';
 
-export default function AdminDashboardPage() {
-  return (
-    <>
-      <Typography component="h1" variant="h4">Tổng quan</Typography>
-      <Typography color="text.secondary" sx={{ mt: 1 }}>
-        Dashboard lead và hoạt động sẽ hiển thị khi các module API hoàn tất.
-      </Typography>
-    </>
-  );
+export default function AdminIndexPage() {
+  redirect('/quan-tri/dashboard');
 }

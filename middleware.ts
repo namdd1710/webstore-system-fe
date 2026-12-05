@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { ACCESS_TOKEN_COOKIE } from './lib/auth-config';
 
 export function middleware(request: NextRequest) {
-  const accessToken = request.cookies.get('admin_access_token')?.value;
+  const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
   if (accessToken) return NextResponse.next();
 
   const login = new URL('/dang-nhap', request.url);
-  login.searchParams.set('next', request.nextUrl.pathname);
+  login.searchParams.set('next', request.nextUrl.pathname + request.nextUrl.search);
   return NextResponse.redirect(login);
 }
 

@@ -1,17 +1,14 @@
-'use client';
+import type { Metadata } from 'next';
+import { LoginForm } from '@/components/admin/login-form';
+import { safeAdminPath } from '@/lib/auth-config';
 
-import { Button, Container, Stack, TextField, Typography } from '@mui/material';
+export const metadata: Metadata = { title: 'Đăng nhập quản trị | Kho Giao Diện' };
 
-export default function AdminLoginPage() {
-  return (
-    <Container component="main" maxWidth="xs" sx={{ py: 12 }}>
-      <Typography component="h1" variant="h4">Đăng nhập quản trị</Typography>
-      <Typography color="text.secondary" sx={{ mt: 1 }}>Đăng nhập dành riêng cho quản trị viên.</Typography>
-      <Stack component="form" spacing={2} sx={{ mt: 3 }}>
-        <TextField label="Email" type="email" autoComplete="email" required />
-        <TextField label="Mật khẩu" type="password" autoComplete="current-password" required />
-        <Button variant="contained" type="button">Đăng nhập</Button>
-      </Stack>
-    </Container>
-  );
+export default async function AdminLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const { next } = await searchParams;
+  return <LoginForm nextPath={safeAdminPath(typeof next === 'string' ? next : null)} />;
 }
