@@ -62,8 +62,7 @@ function PreviewFrame({
             boxShadow: '0 4px 20px #173b3a18',
           }}
         >
-          <Box
-            component="iframe"
+          <iframe
             title={title}
             src={src}
             width={width}
@@ -72,15 +71,17 @@ function PreviewFrame({
             referrerPolicy="strict-origin-when-cross-origin"
             onLoad={() => setLoaded(true)}
             onError={() => setFailed(true)}
-            sx={{
+            style={{
               display: 'block',
               border: 0,
               position: 'absolute',
               top: 0,
               left: 0,
+              width,
+              height,
               transform: `scale(${scale})`,
               transformOrigin: 'top left',
-              bgcolor: 'white',
+              backgroundColor: 'white',
             }}
           />
         </Box>

@@ -56,6 +56,22 @@ npm run e2e -- --workers=1
 
 The browser suite stubs public HTTP responses and covers real interaction with filters/pagination, category lookup, loading/empty/error/retry states, gallery, order payload and receipt, form validation, failure preservation, rate limits, contact submission, device widths, recursive demo prevention, independent preview layout, and mobile navigation. It does not require a backend or write to real request endpoints.
 
+Validated on 2026-12-05: strict TypeScript, ESLint, production build (with `WEBSTORE_NEXT_OUTPUT_DIR=.next-public`), 2 HTTP unit tests and all 10 Chromium E2E tests. Desktop and mobile screenshots were also reviewed. Browser checks confirmed actual iframe viewports of 1440/768/390px and no horizontal overflow in the mobile catalog/contact form.
+
+## Files changed for the public shop
+
+- `src/app/(shop)/{page,kho-giao-dien/page,kho-giao-dien/[slug]/page,danh-muc/[slug]/page,lien-he/page}.tsx`, `src/app/xem-truoc/[slug]/page.tsx`, `src/app/layout.tsx`: route composition and metadata.
+- `src/features/home/presentation/pages/home-page.tsx`: landing page.
+- `src/features/catalog/infrastructure/public-api.ts`, `src/features/catalog/presentation/shop-utils.ts`, `src/features/catalog/presentation/components/*.tsx`, and catalog/category/detail page modules: API schemas, catalog, cards, filters, gallery and detail screen.
+- `src/features/storefront/application/{form-schemas,use-public-api}.ts`, `src/features/storefront/infrastructure/{requests-api,settings-api}.ts`, `src/features/storefront/presentation/components/*.tsx`, and `src/features/storefront/presentation/layouts/shop-layout.tsx`: public queries/mutations, form validation/order form, states and responsive shop chrome.
+- `src/features/contact/presentation/{components/contact-form,pages/contact-page}.tsx`: contact screen and form.
+- `src/features/preview/presentation/components/{device-switcher,iframe-preview,preview-content}.tsx` and preview page/layout modules: independent device preview.
+- `src/shared/infrastructure/http/api-client.ts`, `src/lib/api-client.ts`: HTTP implementation and compatibility export.
+- `.env.example`, `next.config.ts`, `.gitignore`, `eslint.config.mjs`, `tsconfig.json`, `next-env.d.ts`: API configuration, isolated output and generated-type hygiene.
+- `e2e/public-shop.spec.ts`, `README.md`, `docs/public-shop.md`: interaction checks and integration handoff.
+
+The concurrently introduced `src/features` migration and admin files are outside FE-F1 ownership; this delivery follows the new paths without changing admin behavior.
+
 ## Waiting on backend
 
 - Public controllers, persisted published catalog/categories, populated media URLs, pagination/filter/sort support, related themes, and public settings.

@@ -46,6 +46,7 @@ export function ThemeCard({ theme }: { theme: PublicTheme }) {
         sx={{
           position: 'relative',
           display: 'block',
+          textDecoration: 'none',
           height: 224,
           borderBottom: 1,
           borderColor: 'divider',

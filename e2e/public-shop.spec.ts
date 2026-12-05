@@ -65,7 +65,9 @@ test('catalog filters, search and pagination use the URL and API', async ({ page
   await expect(page).toHaveTitle('Kho giao diện website | Kho Giao Diện');
   await page.getByRole('textbox', { name: 'Tìm giao diện' }).fill('linen');
   const searchRequest = page.waitForRequest(
-    (request) => new URL(request.url()).searchParams.get('search') === 'linen',
+    (request) =>
+      new URL(request.url()).pathname.endsWith('/themes') &&
+      new URL(request.url()).searchParams.get('search') === 'linen',
   );
   await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click();
   await searchRequest;
@@ -84,7 +86,9 @@ test('catalog filters, search and pagination use the URL and API', async ({ page
   await priceRequest;
   await page.getByRole('combobox', { name: 'Sắp xếp' }).click();
   const sortRequest = page.waitForRequest(
-    (request) => new URL(request.url()).searchParams.get('sort') === 'price_asc',
+    (request) =>
+      new URL(request.url()).pathname.endsWith('/themes') &&
+      new URL(request.url()).searchParams.get('sort') === 'price_asc',
   );
   await page.getByRole('option', { name: 'Giá tăng dần' }).click();
   await sortRequest;
@@ -213,10 +217,34 @@ test('preview has no shop chrome, uses real iframe widths and keeps navigation i
   await expect(page.getByRole('contentinfo')).toHaveCount(0);
   const frame = page.locator('iframe');
   await expect(frame).toHaveAttribute('width', '1440');
+  await expect
+    .poll(() =>
+      page
+        .frameLocator('iframe')
+        .locator('html')
+        .evaluate(() => window.innerWidth),
+    )
+    .toBe(1440);
   await page.getByRole('button', { name: 'Máy tính bảng 768px' }).click();
   await expect(frame).toHaveAttribute('width', '768');
+  await expect
+    .poll(() =>
+      page
+        .frameLocator('iframe')
+        .locator('html')
+        .evaluate(() => window.innerWidth),
+    )
+    .toBe(768);
   await page.getByRole('button', { name: 'Điện thoại 390px' }).click();
   await expect(frame).toHaveAttribute('width', '390');
+  await expect
+    .poll(() =>
+      page
+        .frameLocator('iframe')
+        .locator('html')
+        .evaluate(() => window.innerWidth),
+    )
+    .toBe(390);
   await page.frameLocator('iframe').getByRole('link', { name: 'Bộ sưu tập' }).click();
   await expect(page).toHaveURL('/xem-truoc/linen-studio');
   await expect(page.getByRole('link', { name: 'Mở demo' })).toHaveAttribute('target', '_blank');
@@ -243,7 +271,7 @@ test('unavailable settings and details still render useful public pages', async 
   await expect(page.getByRole('heading', { name: 'Không tìm thấy giao diện' })).toBeVisible();
 });
 
-test('mobile navigation and catalog fit a phone viewport', async ({ page }) => {
+test('mobile navigation, catalog and contact form fit a phone viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /tìm giao diện phù hợp/i })).toBeVisible();
@@ -253,6 +281,11 @@ test('mobile navigation and catalog fit a phone viewport', async ({ page }) => {
     .getByRole('link', { name: 'Kho giao diện' })
     .click();
   await expect(page.getByRole('heading', { name: 'Linen Studio' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.goto('/lien-he');
+  await expect(page.getByRole('textbox', { name: 'Họ và tên' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );

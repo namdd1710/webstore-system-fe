@@ -164,7 +164,7 @@ export function SiteFooter() {
           sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '2fr 1fr 1.4fr' }, gap: 4 }}
         >
           <Box>
-            <Typography variant="h6" fontWeight={750}>
+            <Typography component="p" variant="h6" fontWeight={750}>
               {data?.siteName || 'Kho Giao Diện'}
             </Typography>
             <Typography

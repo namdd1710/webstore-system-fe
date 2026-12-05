@@ -27,10 +27,10 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
-    ".next/f1/types/**/*.ts",
+    ".next-public/types/**/*.ts",
     ".next/types/**/*.ts",
     "next-env.d.ts",
-    ".next-public/types/**/*.ts"
+    ".next-public-dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"
