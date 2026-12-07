@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
+import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import MailOutlineIcon from '@mui/icons-material/MailOutline';
@@ -84,6 +85,12 @@ const navigation = [
     href: '/quan-tri/settings',
     permission: 'setting:manage',
     icon: SettingsOutlinedIcon,
+  },
+  {
+    label: 'Nhật ký hoạt động',
+    href: '/quan-tri/audit',
+    permission: 'audit:read',
+    icon: HistoryOutlinedIcon,
   },
 ];
 
