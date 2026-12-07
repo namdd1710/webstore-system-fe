@@ -30,6 +30,8 @@ The browser calls the NestJS API directly at the public `NEXT_PUBLIC_API_URL`. T
 
 Public routes are implemented with MUI: the home page, searchable/filterable catalog, theme detail and order form, category catalog, contact form, and a standalone preview with desktop/tablet/mobile controls. All data views handle loading, empty results, unavailable APIs and retry. Public forms only show success after an accepted API response.
 
-`NEXT_PUBLIC_API_URL` defaults to `http://localhost:4000`. Include `/api/v1` in the variable when using the current NestJS scaffold. There is no mock catalog or fake submission success in the app. Backend availability is not required to render the public pages.
+`NEXT_PUBLIC_API_URL` defaults to `http://localhost:4000/api/v1` for both public and admin requests. Set the full base URL, including the API prefix, when using another backend. There is no mock catalog or fake submission success in the app. Backend availability is not required to render the public pages.
 
-See [public shop integration](docs/public-shop.md) for API shapes, query parameters, demo URLs, verification, and remaining backend dependencies. Admin routes are owned separately.
+Admin routes under `/quan-tri/*` require a session and use the MUI admin shell. Login, logout, permission-filtered navigation, the roles list and role permission editor are implemented. The dashboard, themes, categories, order requests, contacts, users and settings remain the F2 placeholders.
+
+See [public shop integration](docs/public-shop.md) for API shapes, query parameters, demo URLs, verification, and remaining backend dependencies.

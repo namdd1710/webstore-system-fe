@@ -1,5 +1,1 @@
-import LoginPage from '@/features/admin/presentation/pages/login/login-page';
-
-export default function Page() {
-  return <LoginPage />;
-}
+export { default, metadata } from '@/features/admin/presentation/pages/login/login-page';

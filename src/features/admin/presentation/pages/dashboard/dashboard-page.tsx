@@ -1,12 +1,11 @@
-import { Typography } from '@mui/material';
+import { AdminPlaceholder } from '../../components/admin-page';
 
-export default function AdminDashboardPage() {
+export default function DashboardPage() {
   return (
-    <>
-      <Typography component="h1" variant="h4">Tổng quan</Typography>
-      <Typography color="text.secondary" sx={{ mt: 1 }}>
-        Dashboard lead và hoạt động sẽ hiển thị khi các module API hoàn tất.
-      </Typography>
-    </>
+    <AdminPlaceholder
+      title="Tổng quan"
+      description="Theo dõi đơn đặt mua và hoạt động của kho giao diện."
+      permission="dashboard:read"
+    />
   );
 }

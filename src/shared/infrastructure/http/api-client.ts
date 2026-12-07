@@ -1,7 +1,6 @@
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL?.trim() || 'http://localhost:4000').replace(
-  /\/+$/,
-  '',
-);
+export const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL?.trim() || 'http://localhost:4000/api/v1'
+).replace(/\/+$/, '');
 
 export class ApiError extends Error {
   constructor(

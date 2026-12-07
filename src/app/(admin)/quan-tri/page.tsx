@@ -1,5 +1,5 @@
-import DashboardPage from '@/features/admin/presentation/pages/dashboard/dashboard-page';
+import { redirect } from 'next/navigation';
 
 export default function Page() {
-  return <DashboardPage />;
+  redirect('/quan-tri/dashboard');
 }

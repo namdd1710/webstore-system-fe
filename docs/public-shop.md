@@ -8,7 +8,7 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000`. The only environment variable is `NEXT_PUBLIC_API_URL`. The default is `http://localhost:4000`; `.env.example` includes `/api/v1` because the current NestJS scaffold has that global prefix. The URL must be reachable by the browser. Restart the dev server after changing the variable.
+Open `http://localhost:3000`. The only environment variable is `NEXT_PUBLIC_API_URL`. Public and admin requests share the default `http://localhost:4000/api/v1`, matching the NestJS global prefix. The URL must be reachable by the browser. Restart the dev server after changing the variable.
 
 For concurrent work or a locked existing cache, optionally set `$env:WEBSTORE_NEXT_OUTPUT_DIR = '.next-public'` before running the dev/build/start commands. This only changes the generated output folder; it is not required in a fresh checkout.
 
