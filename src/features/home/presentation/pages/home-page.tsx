@@ -306,7 +306,7 @@ export default function HomePage() {
               title="Chưa thể tải giao diện nổi bật"
               onRetry={() => void featured.refetch()}
             />
-          ) : featured.data.data.length === 0 ? (
+          ) : featured.data.items.length === 0 ? (
             <EmptyState />
           ) : (
             <Box
@@ -316,8 +316,12 @@ export default function HomePage() {
                 gap: 3,
               }}
             >
-              {featured.data.data.map((theme) => (
-                <ThemeCard key={theme._id} theme={theme} />
+              {featured.data.items.map((theme) => (
+                <ThemeCard
+                  key={theme._id}
+                  theme={theme}
+                  categories={categories.data ?? []}
+                />
               ))}
             </Box>
           )}

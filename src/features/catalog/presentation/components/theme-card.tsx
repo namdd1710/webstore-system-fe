@@ -14,12 +14,21 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import type { PublicTheme } from '../../infrastructure/public-api';
-import { formatPrice, mediaUrl, plainText, themePrice } from '../shop-utils';
+import type { PublicCategory, PublicTheme } from '../../infrastructure/public-api';
+import { formatPrice, mediaUrl, plainText, themeCategories, themePrice } from '../shop-utils';
 import { ThemeImage } from './theme-image';
 
-export function ThemeCard({ theme }: { theme: PublicTheme }) {
+export function ThemeCard({
+  theme,
+  categories = [],
+}: {
+  theme: PublicTheme;
+  categories?: PublicCategory[];
+}) {
   const { price, onSale, currency } = themePrice(theme);
+  const categoryNames = themeCategories(theme, categories)
+    .map((category) => category.name)
+    .join(' · ');
   const detailUrl = `/kho-giao-dien/${encodeURIComponent(theme.slug)}`;
   return (
     <Card
@@ -68,7 +77,7 @@ export function ThemeCard({ theme }: { theme: PublicTheme }) {
           color="primary.main"
           sx={{ letterSpacing: 0.8, fontSize: 11 }}
         >
-          {theme.categories.map((category) => category.name).join(' · ') || 'Giao diện website'}
+          {categoryNames || 'Giao diện website'}
         </Typography>
         <Typography component="h3" variant="h6" sx={{ mt: 0.5, lineHeight: 1.4 }}>
           <MuiLink component={Link} href={detailUrl} color="text.primary" underline="hover">

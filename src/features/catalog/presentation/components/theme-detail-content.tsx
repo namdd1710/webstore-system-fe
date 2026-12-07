@@ -24,7 +24,11 @@ import {
 } from '@mui/material';
 import { useState } from 'react';
 import { ApiError } from '@/shared/infrastructure/http/api-client';
-import { usePublicTheme, useRelatedThemes } from '@/features/storefront/application/use-public-api';
+import {
+  usePublicCategories,
+  usePublicTheme,
+  useRelatedThemes,
+} from '@/features/storefront/application/use-public-api';
 import {
   EmptyState,
   QueryError,
@@ -32,8 +36,8 @@ import {
 } from '@/features/storefront/presentation/components/query-state';
 import { OrderForm } from '@/features/storefront/presentation/components/order-form';
 import { IframePreview } from '@/features/preview/presentation/components/iframe-preview';
-import type { PublicTheme } from '../../infrastructure/public-api';
-import { formatPrice, mediaUrl, plainText, themePrice } from '../shop-utils';
+import type { PublicCategory, PublicTheme } from '../../infrastructure/public-api';
+import { formatPrice, mediaUrl, plainText, themeCategories, themePrice } from '../shop-utils';
 import { ThemeCard } from './theme-card';
 import { ThemeImage } from './theme-image';
 
@@ -94,7 +98,13 @@ function ThemeGallery({ theme }: { theme: PublicTheme }) {
     </Box>
   );
 }
-function RelatedThemes({ slug }: { slug: string }) {
+function RelatedThemes({
+  slug,
+  categories,
+}: {
+  slug: string;
+  categories: PublicCategory[];
+}) {
   const related = useRelatedThemes(slug);
   return (
     <Box component="section" sx={{ mt: 7 }}>
@@ -128,7 +138,7 @@ function RelatedThemes({ slug }: { slug: string }) {
             .filter((theme) => theme.slug !== slug)
             .slice(0, 3)
             .map((theme) => (
-              <ThemeCard key={theme._id} theme={theme} />
+              <ThemeCard key={theme._id} theme={theme} categories={categories} />
             ))}
         </Box>
       )}
@@ -137,6 +147,7 @@ function RelatedThemes({ slug }: { slug: string }) {
 }
 export function ThemeDetailContent({ slug }: { slug: string }) {
   const query = usePublicTheme(slug);
+  const categories = usePublicCategories();
   const [orderOpen, setOrderOpen] = useState(false);
   if (query.isPending)
     return (
@@ -203,7 +214,7 @@ export function ThemeDetailContent({ slug }: { slug: string }) {
         <Paper variant="outlined" sx={{ p: { xs: 3, md: 4 } }}>
           <Stack direction="row" gap={1} flexWrap="wrap">
             {theme.isFeatured && <Chip size="small" color="primary" label="Giao diện nổi bật" />}
-            {theme.categories.map((category) => (
+            {themeCategories(theme, categories.data ?? []).map((category) => (
               <Chip
                 key={category._id}
                 component={Link}
@@ -215,6 +226,15 @@ export function ThemeDetailContent({ slug }: { slug: string }) {
               />
             ))}
           </Stack>
+          {categories.isError && (
+            <Box sx={{ mt: 2 }}>
+              <QueryError
+                title="Chưa thể tải danh mục"
+                error={categories.error}
+                onRetry={() => void categories.refetch()}
+              />
+            </Box>
+          )}
           <Typography
             component="h1"
             variant="h3"
@@ -300,7 +320,7 @@ export function ThemeDetailContent({ slug }: { slug: string }) {
         </Typography>
         <IframePreview demoUrl={theme.demoUrl} name={theme.name} />
       </Box>
-      <RelatedThemes slug={slug} />
+      <RelatedThemes slug={slug} categories={categories.data ?? []} />
       <Dialog
         open={orderOpen}
         onClose={() => setOrderOpen(false)}

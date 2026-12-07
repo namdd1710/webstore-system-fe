@@ -42,7 +42,7 @@ export function CatalogContent({ categorySlug }: { categorySlug?: string }) {
   const categories = usePublicCategories();
   const selectedSlug = categorySlug || params.get('category') || '';
   const category = categories.data?.find((item) => item.slug === selectedSlug);
-  const search = (params.get('search') ?? '').slice(0, 200);
+  const search = (params.get('search') ?? '').slice(0, 100);
   const rawPrice = params.get('price') ?? 'all';
   const price: PriceRange = Object.hasOwn(priceRanges, rawPrice) ? (rawPrice as PriceRange) : 'all';
   const sort = sortOptions.find((option) => option.value === params.get('sort'))?.value ?? 'newest';
@@ -156,9 +156,9 @@ export function CatalogContent({ categorySlug }: { categorySlug?: string }) {
                 sx={{ mb: 2.5 }}
               >
                 <Typography variant="body2" color="text.secondary" role="status">
-                  {themes.data.meta.total} giao diện{search ? ` cho “${search}”` : ''}
+                  {themes.data.pagination.total} giao diện{search ? ` cho “${search}”` : ''}
                 </Typography>
-                {themes.data.data.length > 0 && (
+                {themes.data.items.length > 0 && (
                   <Typography variant="caption" color="text.secondary">
                     Trang {page}
                   </Typography>
@@ -167,7 +167,7 @@ export function CatalogContent({ categorySlug }: { categorySlug?: string }) {
               {themes.isFetching && (
                 <LinearProgress aria-label="Đang cập nhật kết quả" sx={{ mb: 2 }} />
               )}
-              {themes.data.data.length === 0 ? (
+              {themes.data.items.length === 0 ? (
                 <EmptyState
                   title={
                     hasFilters || categorySlug ? 'Không tìm thấy giao diện phù hợp' : undefined
@@ -188,16 +188,20 @@ export function CatalogContent({ categorySlug }: { categorySlug?: string }) {
                     opacity: themes.isPlaceholderData ? 0.6 : 1,
                   }}
                 >
-                  {themes.data.data.map((theme) => (
-                    <ThemeCard key={theme._id} theme={theme} />
+                  {themes.data.items.map((theme) => (
+                    <ThemeCard
+                      key={theme._id}
+                      theme={theme}
+                      categories={categories.data ?? []}
+                    />
                   ))}
                 </Box>
               )}
-              {themes.data.meta.totalPages > 1 && (
+              {themes.data.pagination.totalPages > 1 && (
                 <Stack alignItems="center" sx={{ mt: 5 }}>
                   <Pagination
                     aria-label="Phân trang giao diện"
-                    count={themes.data.meta.totalPages}
+                    count={themes.data.pagination.totalPages}
                     page={page}
                     color="primary"
                     disabled={themes.isPlaceholderData}

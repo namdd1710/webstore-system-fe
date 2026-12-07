@@ -1,7 +1,7 @@
-import type { PublicMedia, PublicTheme } from '../infrastructure/public-api';
+import type { PublicCategory, PublicMedia, PublicTheme } from '../infrastructure/public-api';
 
 export function mediaUrl(media: PublicMedia | null | undefined): string | undefined {
-  const value = typeof media === 'string' ? media : media?.url;
+  const value = media;
   return value && (/^https?:\/\//i.test(value) || /^\/(?!\/)/.test(value)) ? value : undefined;
 }
 export function formatPrice(price: number | null | undefined, currency = 'VND') {
@@ -24,6 +24,12 @@ export function themePrice(theme: PublicTheme) {
     onSale,
     currency: theme.currency || 'VND',
   };
+}
+export function themeCategories(theme: PublicTheme, categories: PublicCategory[]) {
+  const categoriesById = new Map(categories.map((category) => [category._id, category]));
+  return theme.categoryIds
+    .map((categoryId) => categoriesById.get(categoryId))
+    .filter((category): category is PublicCategory => Boolean(category));
 }
 // Render editor content as React text, never as unsanitized HTML from the API.
 export function plainText(value: string | null | undefined) {

@@ -80,7 +80,7 @@ export function CatalogFilters({
                 </InputAdornment>
               ),
             },
-            htmlInput: { maxLength: 200 },
+            htmlInput: { maxLength: 100 },
           }}
         />
         <Button type="submit" variant="contained" sx={{ minWidth: 120 }}>
