@@ -57,7 +57,13 @@ export function ContactForm() {
       />
     );
   return (
-    <Box component="form" onSubmit={handleSubmit(submit)} noValidate aria-label="Liên hệ tư vấn">
+    <Box
+      component="form"
+      onSubmit={handleSubmit(submit)}
+      noValidate
+      aria-label="Liên hệ tư vấn"
+      aria-busy={busy}
+    >
       <Box component="fieldset" disabled={busy} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
         <Stack spacing={2.5}>
           <Honeypot registration={register('website')} />

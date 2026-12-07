@@ -36,12 +36,14 @@ Endpoints are relative to `NEXT_PUBLIC_API_URL`:
 | `GET /themes/:slug/related` | Theme array or list envelope. |
 | `GET /categories` | Category array or list envelope. Category fields: `_id` (or `id`), `name`, `slug`, optional `description`, `themeCount`. |
 | `GET /settings/public` | Object (optionally wrapped in `data`) with optional `siteName`, `siteDescription`, `hotline`, `email`, `address`, `workingHours`. An array of `{ key, value }` is also accepted. |
-| `POST /order-requests` | `{ customer: { name, email, phone, company? }, themeId, themeName, themeSlug, budget?, timeline?, message?, source: 'theme_detail' }`. `budget` is numeric. |
+| `POST /order-requests` | `{ customer: { name, email, phone, company? }, themeId?, budget?, timeline?, message, source: 'theme_detail' }`. The detail form sends the theme's `_id`; the backend snapshots its name and slug. `budget` is numeric. |
 | `POST /contact-requests` | `{ name, email, phone?, subject, message }`. |
 
 Theme fields follow the brief: `_id` (or `id`), `name`, `slug`, optional `shortDescription`, `description`, `categoryIds` (IDs or populated category objects), `categories`, `thumbnail`, `gallery`, `demoUrl`, `demoType`, `price`, `salePrice`, `currency`, `techStack`, `currentVersion`, `isFeatured`. Media may be URL strings or objects with `url`. Unpopulated media IDs show an image placeholder. Rich text descriptions are rendered as plain text instead of trusting raw HTML.
 
-Lists also accept `{ items, total, page, limit }` or bare arrays. Runtime schemas reject malformed responses and show a retryable error. Empty responses show a distinct empty state. Accepted request responses may include `code` (directly or in `data`) to display a reference number; 204 is accepted. A failed submission preserves the entered values; 429 gets a specific message. A hidden honeypot prevents submission when filled, without adding unknown fields to the backend DTO.
+Order submissions require a nonempty returned `code`, directly or in `data`, and display it as the request reference. A missing code keeps the form visible with an error. Contact submissions accept the backend's `{ _id, status, createdAt }` receipt without requiring a code. Both forms disable submission while pending, retain values after errors, and show a specific message for 429 responses. Message validation allows up to 4,000 characters. A hidden honeypot prevents submission when filled, without adding unknown fields to the backend DTO.
+
+The current backend accepts an optional `themeId` for orders and derives `themeName` and `themeSlug` itself. It rejects `themeName` and `themeSlug` as input fields, so the public form omits them. Supporting submission by slug alone requires a backend contract change.
 
 Demo URLs must use HTTP(S) or an absolute site path. The iframe needs a real demo target, for example a separately hosted demo or `/demos/linen/index.html`. A URL pointing back to `/xem-truoc/*` is treated as unavailable to prevent recursive embedding. Navigation stays inside the sandboxed iframe. A direct “Mở demo” link remains available for sites that disallow embedding through CSP/X-Frame-Options. No internal demo assets were supplied in this repo.
 
@@ -57,6 +59,8 @@ npm run e2e -- --workers=1
 The browser suite stubs public HTTP responses and covers real interaction with filters/pagination, category lookup, loading/empty/error/retry states, gallery, order payload and receipt, form validation, failure preservation, rate limits, contact submission, device widths, recursive demo prevention, independent preview layout, and mobile navigation. It does not require a backend or write to real request endpoints.
 
 Validated on 2026-12-05: strict TypeScript, ESLint, production build (with `WEBSTORE_NEXT_OUTPUT_DIR=.next-public`), 2 HTTP unit tests and all 10 Chromium E2E tests. Desktop and mobile screenshots were also reviewed. Browser checks confirmed actual iframe viewports of 1440/768/390px and no horizontal overflow in the mobile catalog/contact form.
+
+Validated for FE-PUBLIC-FORMS on 2026-12-07: `npm run typecheck`, `npm run lint`, 6 HTTP unit tests, and all 9 Chromium tests in `e2e/public-shop.spec.ts`. Form checks cover exact backend payloads, loading controls, retained input after failures, missing order codes, displayed receipts, reset, and the contact message limit. Browser tests use intercepted HTTP responses; live persistence and delivery were not exercised.
 
 ## Files changed for the public shop
 
@@ -75,7 +79,7 @@ The concurrently introduced `src/features` migration and admin files are outside
 ## Waiting on backend
 
 - Public controllers, persisted published catalog/categories, populated media URLs, pagination/filter/sort support, related themes, and public settings.
-- Order/contact persistence, generated receipt codes, email delivery and server validation/rate limiting.
+- Live verification of order/contact persistence, generated receipt codes and email delivery with the deployed backend.
 - Public CORS with credentials for the FE origin and actual demo assets/URLs that permit iframe embedding.
 - Agreement on reCAPTCHA token fields and site key before server enforcement. No reCAPTCHA key or verification contract is currently supplied; the client validation/honeypot is not a substitute for backend spam protection.
 
