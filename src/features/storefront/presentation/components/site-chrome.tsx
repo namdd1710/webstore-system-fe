@@ -252,7 +252,7 @@ export function SiteFooter() {
             color: '#b0c8c3',
           }}
         >
-          Kho Giao Diện · Tư vấn và triển khai website
+          {data?.siteName || 'Kho Giao Diện'} · Tư vấn và triển khai website
         </Typography>
       </Container>
     </Box>
