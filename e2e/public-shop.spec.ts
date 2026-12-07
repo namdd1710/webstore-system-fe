@@ -1,18 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const category = {
-  _id: 'category-fashion',
+  _id: '507f1f77bcf86cd799439011',
   name: 'Thời trang',
   slug: 'thoi-trang',
   themeCount: 12,
 };
 const theme = {
-  _id: 'theme-linen',
+  _id: '507f1f77bcf86cd799439012',
   name: 'Linen Studio',
   slug: 'linen-studio',
   shortDescription: 'Giao diện thời trang tối giản.',
   description: '<p>Thiết kế thanh lịch cho cửa hàng của bạn.</p>',
-  categoryIds: [category],
+  categoryIds: [category._id],
   thumbnail: '/test-thumbnail.svg',
   gallery: ['/test-gallery.svg'],
   price: 3_000_000,
@@ -24,7 +24,10 @@ const theme = {
   techStack: ['Next.js'],
   currentVersion: '1.0.0',
 };
-const collection = { data: [theme], meta: { page: 1, limit: 9, total: 12 } };
+const collection = {
+  items: [theme],
+  pagination: { page: 1, limit: 9, total: 12, totalPages: 2 },
+};
 
 async function publicApi(page: Page) {
   await page.route('**/test-*.svg', (route) =>
@@ -49,9 +52,9 @@ async function publicApi(page: Page) {
       },
     }),
   );
-  await page.route('**/categories', (route) => route.fulfill({ json: { data: [category] } }));
+  await page.route('**/categories', (route) => route.fulfill({ json: [category] }));
   await page.route('**/themes?*', (route) => route.fulfill({ json: collection }));
-  await page.route('**/themes/linen-studio', (route) => route.fulfill({ json: { data: theme } }));
+  await page.route('**/themes/linen-studio', (route) => route.fulfill({ json: theme }));
   await page.route('**/themes/linen-studio/related', (route) => route.fulfill({ json: [] }));
 }
 
@@ -120,7 +123,9 @@ test('catalog shows loading, empty and unavailable states with retry', async ({ 
   });
   await page.route('**/themes?*', async (route) => {
     await loading;
-    await route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 9 } } });
+    await route.fulfill({
+      json: { items: [], pagination: { total: 0, page: 1, limit: 9, totalPages: 0 } },
+    });
   });
   await page.goto('/kho-giao-dien');
   await expect(page.getByRole('status', { name: 'Đang tải giao diện' })).toBeVisible();
@@ -155,27 +160,77 @@ test('detail gallery, order validation, failed submit and receipt work together'
   await dialog.getByRole('textbox', { name: 'Họ và tên' }).fill('Nguyễn An');
   await dialog.getByRole('textbox', { name: 'Email', exact: true }).fill('an@example.test');
   await dialog.getByRole('textbox', { name: 'Số điện thoại' }).fill('0901234567');
+  await dialog.getByRole('textbox', { name: 'Công ty' }).fill('  Linen  ');
   await dialog.getByRole('textbox', { name: 'Ngân sách dự kiến' }).fill('5000000');
+  await dialog.getByRole('combobox', { name: 'Thời gian triển khai' }).click();
+  await page.getByRole('option', { name: 'Trong 2–4 tuần' }).click();
+  await dialog
+    .getByRole('textbox', { name: 'Chia sẻ thêm về nhu cầu' })
+    .fill('  Tôi cần tùy chỉnh trang sản phẩm.  ');
   await page.route('**/order-requests', (route) =>
     route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
   );
   await dialog.getByRole('button', { name: 'Gửi yêu cầu đặt mua' }).click();
   await expect(dialog.getByRole('alert')).toContainText('Thông tin của bạn vẫn được giữ lại');
   await expect(dialog.getByRole('textbox', { name: 'Họ và tên' })).toHaveValue('Nguyễn An');
+
+  // An accepted response without a reference code must not show an order confirmation.
+  await page.route('**/order-requests', (route) =>
+    route.fulfill({ status: 201, json: { _id: '507f1f77bcf86cd799439013', status: 'new' } }),
+  );
+  await dialog.getByRole('button', { name: 'Gửi yêu cầu đặt mua' }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Yêu cầu đã được gửi' })).toHaveCount(0);
+  await expect(dialog.getByRole('textbox', { name: 'Họ và tên' })).toHaveValue('Nguyễn An');
+
+  let finishSubmission!: () => void;
+  const submission = new Promise<void>((resolve) => {
+    finishSubmission = resolve;
+  });
+  let submitted = 0;
   await page.route('**/order-requests', async (route) => {
-    expect(route.request().postDataJSON()).toMatchObject({
-      customer: { name: 'Nguyễn An', email: 'an@example.test', phone: '0901234567' },
+    submitted += 1;
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().headers()['content-type']).toContain('application/json');
+    expect(route.request().postDataJSON()).toEqual({
+      customer: {
+        name: 'Nguyễn An',
+        email: 'an@example.test',
+        phone: '0901234567',
+        company: 'Linen',
+      },
       themeId: theme._id,
-      themeName: theme.name,
-      themeSlug: theme.slug,
       budget: 5000000,
+      timeline: '2-4-weeks',
+      message: 'Tôi cần tùy chỉnh trang sản phẩm.',
       source: 'theme_detail',
     });
-    await route.fulfill({ status: 201, json: { data: { code: 'REQ-20261205-0001' } } });
+    await submission;
+    await route.fulfill({
+      status: 201,
+      json: {
+        _id: '507f1f77bcf86cd799439013',
+        code: 'REQ-20261207-0001',
+        status: 'new',
+        createdAt: '2026-12-07T00:00:00.000Z',
+      },
+    });
   });
   await dialog.getByRole('button', { name: 'Gửi yêu cầu đặt mua' }).click();
+  try {
+    await expect(dialog.getByRole('form')).toHaveAttribute('aria-busy', 'true');
+    await expect(dialog.getByRole('button', { name: 'Đang gửi yêu cầu...' })).toBeDisabled();
+    await expect(dialog.getByRole('textbox', { name: 'Email', exact: true })).toBeDisabled();
+    expect(submitted).toBe(1);
+  } finally {
+    finishSubmission();
+  }
   await expect(dialog.getByRole('heading', { name: 'Yêu cầu đã được gửi' })).toBeVisible();
-  await expect(dialog.getByText('REQ-20261205-0001')).toBeVisible();
+  await expect(dialog.getByText('REQ-20261207-0001')).toBeVisible();
+  expect(submitted).toBe(1);
+  await dialog.getByRole('button', { name: 'Gửi yêu cầu khác' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Họ và tên' })).toHaveValue('');
+  await expect(dialog.getByRole('textbox', { name: 'Chia sẻ thêm về nhu cầu' })).toHaveValue('');
 });
 
 test('contact keeps input after rate limits and clears after confirmed success', async ({
@@ -183,27 +238,65 @@ test('contact keeps input after rate limits and clears after confirmed success',
 }) => {
   await page.goto('/lien-he');
   const form = page.getByRole('form', { name: 'Liên hệ tư vấn' });
+  await form.getByRole('button', { name: 'Gửi yêu cầu tư vấn' }).click();
+  await expect(form.getByText('Email chưa đúng định dạng.')).toBeVisible();
   await form.getByRole('textbox', { name: 'Họ và tên' }).fill('Nguyễn An');
   await form.getByRole('textbox', { name: 'Email', exact: true }).fill('an@example.test');
+  await form.getByRole('textbox', { name: 'Số điện thoại' }).fill('0901234567');
   await form.getByRole('textbox', { name: 'Chủ đề' }).fill('Tư vấn website');
+  let rateLimited = 0;
+  await page.route('**/contact-requests', (route) => {
+    rateLimited += 1;
+    return route.fulfill({ status: 429, json: {} });
+  });
+  await form.getByRole('textbox', { name: 'Nội dung' }).fill('a'.repeat(4001));
+  await form.getByRole('button', { name: 'Gửi yêu cầu tư vấn' }).click();
+  await expect(form.getByText('Tối đa 4.000 ký tự.')).toBeVisible();
+  expect(rateLimited).toBe(0);
   await form
     .getByRole('textbox', { name: 'Nội dung' })
     .fill('Tôi muốn triển khai website cho cửa hàng thời trang.');
-  await page.route('**/contact-requests', (route) => route.fulfill({ status: 429, json: {} }));
   await form.getByRole('button', { name: 'Gửi yêu cầu tư vấn' }).click();
   await expect(form.getByRole('alert')).toContainText('Bạn đã gửi quá nhiều yêu cầu');
   await expect(form.getByRole('textbox', { name: 'Nội dung' })).not.toHaveValue('');
+  expect(rateLimited).toBe(1);
+
+  let finishSubmission!: () => void;
+  const submission = new Promise<void>((resolve) => {
+    finishSubmission = resolve;
+  });
+  let submitted = 0;
   await page.route('**/contact-requests', async (route) => {
+    submitted += 1;
+    expect(route.request().method()).toBe('POST');
     expect(route.request().postDataJSON()).toEqual({
       name: 'Nguyễn An',
       email: 'an@example.test',
+      phone: '0901234567',
       subject: 'Tư vấn website',
       message: 'Tôi muốn triển khai website cho cửa hàng thời trang.',
     });
-    await route.fulfill({ status: 201, json: {} });
+    await submission;
+    await route.fulfill({
+      status: 201,
+      json: {
+        _id: '507f1f77bcf86cd799439014',
+        status: 'new',
+        createdAt: '2026-12-07T00:00:00.000Z',
+      },
+    });
   });
   await form.getByRole('button', { name: 'Gửi yêu cầu tư vấn' }).click();
+  try {
+    await expect(form).toHaveAttribute('aria-busy', 'true');
+    await expect(form.getByRole('button', { name: 'Đang gửi yêu cầu...' })).toBeDisabled();
+    await expect(form.getByRole('textbox', { name: 'Email', exact: true })).toBeDisabled();
+    expect(submitted).toBe(1);
+  } finally {
+    finishSubmission();
+  }
   await expect(page.getByRole('heading', { name: 'Yêu cầu đã được gửi' })).toBeVisible();
+  expect(submitted).toBe(1);
   await page.getByRole('button', { name: 'Gửi yêu cầu khác' }).click();
   await expect(page.getByRole('textbox', { name: 'Họ và tên' })).toHaveValue('');
 });

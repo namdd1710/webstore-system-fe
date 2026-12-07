@@ -40,11 +40,9 @@ export function OrderForm({ theme }: { theme: PublicTheme }) {
           ...(values.company ? { company: values.company } : {}),
         },
         themeId: theme._id,
-        themeName: theme.name,
-        themeSlug: theme.slug,
         ...(values.budget ? { budget: Number(values.budget) } : {}),
         ...(values.timeline ? { timeline: values.timeline } : {}),
-        ...(values.message ? { message: values.message } : {}),
+        message: values.message,
         source: 'theme_detail',
       });
     } catch {
@@ -62,7 +60,13 @@ export function OrderForm({ theme }: { theme: PublicTheme }) {
       />
     );
   return (
-    <Box component="form" onSubmit={handleSubmit(submit)} noValidate aria-label="Đặt mua giao diện">
+    <Box
+      component="form"
+      onSubmit={handleSubmit(submit)}
+      noValidate
+      aria-label="Đặt mua giao diện"
+      aria-busy={busy}
+    >
       <Typography color="text.secondary" variant="body2" sx={{ mb: 3 }}>
         Bạn đang quan tâm <strong>{theme.name}</strong>. Để lại thông tin để được tư vấn phạm vi và
         báo giá triển khai.

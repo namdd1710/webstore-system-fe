@@ -33,7 +33,7 @@ export const orderFormSchema = z.object({
       'Nhập ngân sách bằng số nguyên dương hợp lệ.',
     ),
   timeline: z.string().max(100),
-  message: z.string().trim().max(3000, 'Tối đa 3.000 ký tự.'),
+  message: z.string().trim().max(4000, 'Tối đa 4.000 ký tự.'),
   website: honeypot,
 });
 export type OrderFormValues = z.infer<typeof orderFormSchema>;
@@ -50,7 +50,7 @@ export const contactFormSchema = z.object({
     .string()
     .trim()
     .min(10, 'Vui lòng mô tả nhu cầu bằng ít nhất 10 ký tự.')
-    .max(5000, 'Tối đa 5.000 ký tự.'),
+    .max(4000, 'Tối đa 4.000 ký tự.'),
   website: honeypot,
 });
 export type ContactFormValues = z.infer<typeof contactFormSchema>;
