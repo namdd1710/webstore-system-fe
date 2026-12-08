@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mediaIdSchema } from '@/shared/domain/media';
 
 const slug = (max: number) =>
   z
@@ -35,6 +36,17 @@ export const themeFormSchema = z.object({
     .trim()
     .max(2048, 'Tối đa 2.048 ký tự.')
     .refine(validDemoUrl, 'Nhập đường dẫn bắt đầu bằng / hoặc URL http://, https:// hợp lệ.'),
+  // Leave untouched media fields absent so legacy URL references survive other edits.
+  thumbnail: mediaIdSchema.nullable().optional(),
+  gallery: z.array(mediaIdSchema).max(30, 'Chọn tối đa 30 ảnh.').optional(),
+  seo: z
+    .object({
+      title: z.string().nullish(),
+      description: z.string().nullish(),
+      keywords: z.array(z.string()).optional(),
+      ogImage: mediaIdSchema.nullable(),
+    })
+    .optional(),
 });
 export type ThemeFormValues = z.infer<typeof themeFormSchema>;
 

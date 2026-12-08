@@ -1,6 +1,7 @@
 'use client';
 
 import { z } from 'zod';
+import { mediaReferenceSchema } from '@/shared/domain/media';
 import type { CategoryFormValues, ThemeFormValues } from '../application/catalog-form-schemas';
 import { themeWritePayload } from '../application/catalog-form-schemas';
 import { authRequest } from './auth-api';
@@ -37,6 +38,16 @@ const themeSchema = z
     status: z.enum(['draft', 'published', 'archived']),
     categoryIds: z.array(categoryReference).default([]),
     demoUrl: z.string().nullish(),
+    thumbnail: mediaReferenceSchema.nullish(),
+    gallery: z.array(mediaReferenceSchema).nullish(),
+    seo: z
+      .object({
+        title: z.string().nullish(),
+        description: z.string().nullish(),
+        keywords: z.array(z.string()).optional(),
+        ogImage: mediaReferenceSchema.nullish(),
+      })
+      .nullish(),
   })
   .refine(hasId, 'Theme is missing its ID')
   .transform((value) => ({
@@ -44,6 +55,7 @@ const themeSchema = z
     id: entityId(value),
     shortDescription: value.shortDescription ?? '',
     demoUrl: value.demoUrl ?? '',
+    gallery: value.gallery ?? [],
     categoryIds: value.categoryIds.map((category) =>
       typeof category === 'string' ? category : entityId(category),
     ),

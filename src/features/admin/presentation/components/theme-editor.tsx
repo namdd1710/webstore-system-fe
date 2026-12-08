@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
@@ -15,6 +16,7 @@ import {
   Stack,
   TextField,
 } from '@mui/material';
+import { mediaId } from '@/shared/domain/media';
 import { themeFormSchema, type ThemeFormValues } from '../../application/catalog-form-schemas';
 import { refreshCatalog, useCatalogCategories } from '../../application/use-admin-catalog';
 import { hasPermission, useMe } from '../../application/use-me';
@@ -22,6 +24,7 @@ import { authErrorMessage } from '../../infrastructure/auth-api';
 import { saveTheme, type AdminTheme } from '../../infrastructure/catalog-api';
 import { AdminError } from './admin-feedback';
 import { CatalogTextField } from './catalog-form-controls';
+import { ThemeMediaFields } from './theme-media-fields';
 
 export function ThemeEditor({
   theme,
@@ -36,10 +39,13 @@ export function ThemeEditor({
   const { data: me } = useMe();
   const categories = useCatalogCategories(true);
   const canSave = hasPermission(me, theme ? 'theme:update' : 'theme:create');
+  const canManageMedia = hasPermission(me, 'media:manage');
+  const [uploadBusy, setUploadBusy] = useState(false);
   const {
     register,
     control,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ThemeFormValues>({
     resolver: zodResolver(themeFormSchema),
@@ -60,7 +66,7 @@ export function ThemeEditor({
       onSaved();
     },
   });
-  const busy = isSubmitting || mutation.isPending;
+  const busy = isSubmitting || mutation.isPending || uploadBusy;
   const categoryOptions = new Map(
     (categories.data ?? []).map((category) => [
       category.id,
@@ -73,7 +79,7 @@ export function ThemeEditor({
   }
 
   async function submit(values: ThemeFormValues) {
-    if (!canSave || mutation.isPending) return;
+    if (!canSave || mutation.isPending || uploadBusy) return;
     try {
       await mutation.mutateAsync(values);
     } catch {
@@ -212,6 +218,38 @@ export function ThemeEditor({
               helperText="Ví dụ: /demo/cua-hang hoặc https://demo.example.com"
               disabled={busy}
             />
+            <ThemeMediaFields
+              theme={theme}
+              canManage={canManageMedia && canSave}
+              disabled={busy}
+              onBusyChange={setUploadBusy}
+              onThumbnailChange={(media) =>
+                setValue('thumbnail', mediaId(media) ?? null, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+              onGalleryChange={(media) =>
+                setValue(
+                  'gallery',
+                  media.map((item) => mediaId(item) ?? ''),
+                  { shouldDirty: true, shouldValidate: true },
+                )
+              }
+              onOgImageChange={(media) =>
+                setValue(
+                  'seo',
+                  { ...theme?.seo, ogImage: mediaId(media) ?? null },
+                  { shouldDirty: true, shouldValidate: true },
+                )
+              }
+              galleryError={
+                errors.gallery?.message ||
+                (errors.gallery
+                  ? 'Xóa hoặc thay thế ảnh URL cũ trước khi lưu bộ sưu tập.'
+                  : undefined)
+              }
+            />
             {mutation.isError && (
               <Alert severity="error">
                 {authErrorMessage(mutation.error, 'Không lưu được giao diện. Vui lòng thử lại.')}
@@ -225,7 +263,7 @@ export function ThemeEditor({
           </Button>
           {canSave && (
             <Button type="submit" variant="contained" disabled={busy}>
-              {busy ? 'Đang lưu…' : 'Lưu giao diện'}
+              {uploadBusy ? 'Đang tải ảnh…' : busy ? 'Đang lưu…' : 'Lưu giao diện'}
             </Button>
           )}
         </DialogActions>

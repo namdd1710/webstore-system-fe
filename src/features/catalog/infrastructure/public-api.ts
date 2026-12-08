@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { mediaReferenceSchema, type MediaReference } from '@/shared/domain/media';
 import { apiRequest } from '@/shared/infrastructure/http/api-client';
 
 const idSchema = z.string().min(1);
-export type PublicMedia = string;
+export type PublicMedia = MediaReference;
 
 export const categorySchema = z.object({
   _id: idSchema,
@@ -10,7 +11,7 @@ export const categorySchema = z.object({
   slug: z.string().min(1),
   description: z.string().nullish(),
   themeCount: z.number().nonnegative(),
-  thumbnail: idSchema.nullable().optional(),
+  thumbnail: mediaReferenceSchema.nullish(),
 });
 export type PublicCategory = z.infer<typeof categorySchema>;
 
@@ -22,8 +23,8 @@ export const themeSchema = z
     shortDescription: z.string().nullish(),
     description: z.string().nullish(),
     categoryIds: z.array(idSchema).nullish(),
-    thumbnail: idSchema.nullable().optional(),
-    gallery: z.array(idSchema).optional(),
+    thumbnail: mediaReferenceSchema.nullish(),
+    gallery: z.array(mediaReferenceSchema).nullish(),
     demoUrl: z.string().nullish(),
     demoType: z.enum(['internal', 'external']).optional(),
     price: z.number().nonnegative().nullish(),
@@ -38,7 +39,7 @@ export const themeSchema = z
         title: z.string().nullish(),
         description: z.string().nullish(),
         keywords: z.array(z.string()).optional(),
-        ogImage: idSchema.nullable().optional(),
+        ogImage: mediaReferenceSchema.nullish(),
       })
       .nullish(),
   })
@@ -86,9 +87,7 @@ export async function getPublicThemes(filters: ThemeFilters, signal?: AbortSigna
   for (const [key, value] of Object.entries(filters)) {
     if (value !== undefined && value !== '') query.set(key, String(value));
   }
-  return publicThemePageSchema.parse(
-    await apiRequest<unknown>(`/themes?${query}`, { signal }),
-  );
+  return publicThemePageSchema.parse(await apiRequest<unknown>(`/themes?${query}`, { signal }));
 }
 
 export async function getPublicTheme(slug: string, signal?: AbortSignal) {

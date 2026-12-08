@@ -28,7 +28,12 @@ export async function authRequest<T>(
   }
 
   const headers = new Headers(init.headers);
-  if (init.body) headers.set('Content-Type', 'application/json');
+  if (init.body instanceof FormData) {
+    // The browser supplies the multipart boundary for file uploads.
+    headers.delete('Content-Type');
+  } else if (init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
   let response: Response;

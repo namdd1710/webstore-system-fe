@@ -1,9 +1,6 @@
-import type { PublicCategory, PublicMedia, PublicTheme } from '../infrastructure/public-api';
+import type { PublicCategory, PublicTheme } from '../infrastructure/public-api';
 
-export function mediaUrl(media: PublicMedia | null | undefined): string | undefined {
-  const value = media;
-  return value && (/^https?:\/\//i.test(value) || /^\/(?!\/)/.test(value)) ? value : undefined;
-}
+export { mediaUrl } from '@/shared/domain/media';
 export function formatPrice(price: number | null | undefined, currency = 'VND') {
   if (price === undefined || price === null) return 'Liên hệ báo giá';
   if (price === 0) return 'Miễn phí';
