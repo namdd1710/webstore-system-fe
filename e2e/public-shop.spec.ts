@@ -13,8 +13,23 @@ const theme = {
   shortDescription: 'Giao diện thời trang tối giản.',
   description: '<p>Thiết kế thanh lịch cho cửa hàng của bạn.</p>',
   categoryIds: [category._id],
-  thumbnail: '/test-thumbnail.svg',
-  gallery: ['/test-gallery.svg'],
+  thumbnail: {
+    _id: '507f1f77bcf86cd799439021',
+    url: '/test-thumbnail.svg',
+    type: 'image',
+    mimeType: 'image/jpeg',
+    size: 0,
+  },
+  gallery: [
+    {
+      _id: '507f1f77bcf86cd799439022',
+      url: '/test-gallery.svg',
+      type: 'image',
+      mimeType: 'image/jpeg',
+      size: 0,
+    },
+  ],
+  seo: { ogImage: { _id: '507f1f77bcf86cd799439021', url: '/test-thumbnail.svg' } },
   price: 3_000_000,
   salePrice: 2_500_000,
   currency: 'VND',
@@ -65,6 +80,14 @@ test.beforeEach(async ({ page }) => {
 test('catalog filters, search and pagination use the URL and API', async ({ page }) => {
   await page.goto('/kho-giao-dien');
   await expect(page.getByRole('heading', { name: 'Linen Studio' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Giao diện Linen Studio' })).toHaveAttribute(
+    'src',
+    /\/test-thumbnail\.svg$/,
+  );
+  await expect(page.getByRole('img', { name: 'Giao diện Linen Studio' })).toHaveJSProperty(
+    'naturalWidth',
+    800,
+  );
   await expect(page).toHaveTitle('Kho giao diện website | Kho Giao Diện');
   await page.getByRole('textbox', { name: 'Tìm giao diện' }).fill('linen');
   const searchRequest = page.waitForRequest(
@@ -116,6 +139,44 @@ test('category route resolves the slug to an ID and handles missing categories',
   await expect(page.getByRole('heading', { name: 'Không tìm thấy danh mục' })).toBeVisible();
 });
 
+test('bare media URLs still render and unresolved IDs keep the image fallback', async ({
+  page,
+}) => {
+  await page.route('**/themes?*', (route) =>
+    route.fulfill({
+      json: {
+        ...collection,
+        items: [
+          {
+            ...theme,
+            thumbnail: '/test-thumbnail.svg',
+            gallery: ['/test-gallery.svg'],
+            seo: { ogImage: '/test-thumbnail.svg' },
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/kho-giao-dien');
+  await expect(page.getByRole('img', { name: 'Giao diện Linen Studio' })).toHaveAttribute(
+    'src',
+    /\/test-thumbnail\.svg$/,
+  );
+  await page.route('**/themes/linen-studio', (route) =>
+    route.fulfill({
+      json: {
+        ...theme,
+        thumbnail: null,
+        gallery: ['507f1f77bcf86cd799439022'],
+        seo: { ogImage: null },
+      },
+    }),
+  );
+  await page.goto('/kho-giao-dien/linen-studio');
+  await expect(page.getByText('Ảnh giao diện đang được cập nhật', { exact: true })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Linen Studio — ảnh/ })).toHaveCount(0);
+});
+
 test('catalog shows loading, empty and unavailable states with retry', async ({ page }) => {
   let finishLoading: (() => void) | undefined;
   const loading = new Promise<void>((resolve) => {
@@ -148,7 +209,13 @@ test('detail gallery, order validation, failed submit and receipt work together'
 }) => {
   await page.goto('/kho-giao-dien/linen-studio');
   await expect(page.getByRole('heading', { name: 'Linen Studio', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: 'Linen Studio — ảnh 1', exact: true }),
+  ).toHaveAttribute('src', /\/test-thumbnail\.svg$/);
   await page.getByRole('button', { name: 'Xem ảnh 2' }).click();
+  await expect(
+    page.getByRole('img', { name: 'Linen Studio — ảnh 2', exact: true }),
+  ).toHaveAttribute('src', /\/test-gallery\.svg$/);
   await expect(page.getByRole('button', { name: 'Xem ảnh 2' })).toHaveAttribute(
     'aria-pressed',
     'true',

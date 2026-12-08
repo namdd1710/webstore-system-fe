@@ -45,6 +45,7 @@ async function adminApi(
   const api = {
     theme: structuredClone(theme),
     uploadStatus: 201,
+    saveStatus: 200,
     uploadGate: undefined as Promise<void> | undefined,
     uploads: [] as Request[],
     uploaded: [] as (typeof image)[],
@@ -90,6 +91,8 @@ async function adminApi(
     if (path.startsWith('/admin/themes') && ['POST', 'PATCH'].includes(request.method())) {
       const body = request.postDataJSON() as Record<string, unknown>;
       api.saves.push({ method: request.method(), body });
+      if (api.saveStatus >= 400)
+        return route.fulfill({ status: api.saveStatus, json: { message: 'Slug đã tồn tại.' } });
       Object.assign(api.theme, body);
       return respond(api.theme);
     }
@@ -315,4 +318,46 @@ test('gallery edits retain existing IDs and require explicit removal of legacy U
     title: 'Share this store',
     ogImage: api.uploaded[1]._id,
   });
+});
+
+test('removing media clears references and preserves SEO text', async ({ page }) => {
+  const api = await adminApi(page);
+  await page.goto('/quan-tri/themes');
+  await page.getByRole('button', { name: 'Sửa giao diện Media Store' }).click();
+  const dialog = page.getByRole('dialog');
+  for (const label of ['Ảnh đại diện', 'Bộ sưu tập ảnh', 'Ảnh chia sẻ']) {
+    await dialog.getByRole('button', { name: `Xóa ${label} 1`, exact: true }).click();
+  }
+  await dialog.getByRole('button', { name: 'Lưu giao diện' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(api.saves[0].body).toMatchObject({
+    thumbnail: null,
+    gallery: [],
+    seo: { title: 'Share this store', ogImage: null },
+  });
+  expect(api.uploads).toHaveLength(0);
+});
+
+test('failed theme saves retain uploaded previews and IDs for retry', async ({ page }) => {
+  const api = await adminApi(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/quan-tri/themes');
+  await page.getByRole('button', { name: 'Sửa giao diện Media Store' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog
+    .getByLabel('Chọn tệp ảnh')
+    .setInputFiles({ name: 'store.png', mimeType: 'image/png', buffer: png });
+  const thumbnail = dialog.getByRole('img', { name: 'Ảnh đại diện 1', exact: true });
+  await expect(thumbnail).toHaveAttribute('src', 'https://cdn.example.test/media-upload-1.png');
+  await expect(thumbnail).toHaveJSProperty('naturalWidth', 1);
+  api.saveStatus = 409;
+  await dialog.getByRole('button', { name: 'Lưu giao diện' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Slug đã tồn tại.');
+  await expect(thumbnail).toHaveAttribute('src', 'https://cdn.example.test/media-upload-1.png');
+  api.saveStatus = 200;
+  await dialog.getByRole('button', { name: 'Lưu giao diện' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(api.saves).toHaveLength(2);
+  expect(api.saves[1].body.thumbnail).toBe(api.uploaded[0]._id);
+  expect(api.uploads).toHaveLength(1);
 });
