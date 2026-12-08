@@ -25,7 +25,7 @@ const order = {
   message: 'Cần tư vấn triển khai cửa hàng.',
   status: 'new',
   adminNote: 'Chờ xử lý',
-  assignedToId: null,
+  assignedToId: null as string | null,
   contactedAt: null,
   quotedAt: null,
   convertedAt: null,
@@ -46,10 +46,35 @@ const contact = {
   createdAt: '2026-12-07T02:00:00.000Z',
   updatedAt: '2026-12-07T02:00:00.000Z',
 };
+const admins = [
+  {
+    _id: '674000000000000000000010',
+    name: 'Nguyễn Quản Trị',
+    email: 'admin@example.test',
+    status: 'active',
+    roleIds: [],
+  },
+  {
+    id: '674000000000000000000011',
+    name: '',
+    email: 'support@example.test',
+    status: 'active',
+    roleIds: [],
+  },
+  {
+    _id: '674000000000000000000012',
+    name: 'Admin đã khóa',
+    email: 'banned@example.test',
+    status: 'banned',
+    roleIds: [],
+  },
+];
 
 async function mockRequests(page: Page) {
   const api = {
     me: {
+      id: '674000000000000000000098',
+      name: 'Lead Admin',
       email: 'leads@example.test',
       roles: ['admin'],
       permissions: [
@@ -62,11 +87,15 @@ async function mockRequests(page: Page) {
     },
     orders: [structuredClone(order)],
     contacts: [{ ...contact }],
+    users: structuredClone(admins),
     listStatus: 200,
+    usersStatus: 200,
     detailStatus: 200,
     saveStatus: 200,
     deleteStatus: 204,
     listGate: undefined as Promise<void> | undefined,
+    usersGate: undefined as Promise<void> | undefined,
+    saveGate: undefined as Promise<void> | undefined,
     requests: [] as {
       path: string;
       method: string;
@@ -100,6 +129,12 @@ async function mockRequests(page: Page) {
       const respond = (data: unknown, status = 200) =>
         route.fulfill({ status, json: status >= 400 ? { message: data } : { data } });
       if (path === '/admin/me') return respond(api.me);
+      if (path === '/admin/users' && method === 'GET') {
+        await api.usersGate;
+        return api.usersStatus >= 400
+          ? respond('Danh sách quản trị viên tạm thời không sẵn sàng.', api.usersStatus)
+          : respond({ items: api.users });
+      }
       if (path === '/admin/order-requests' || path === '/admin/contact-requests') {
         if (method !== 'GET') return respond('Unexpected collection mutation', 405);
         await api.listGate;
@@ -152,6 +187,7 @@ async function mockRequests(page: Page) {
           return respond(items[index]);
         }
         if (method === 'PATCH') {
+          await api.saveGate;
           if (api.saveStatus >= 400) return respond('Chưa lưu được thay đổi.', api.saveStatus);
           Object.assign(items[index], body, { updatedAt: '2026-12-07T04:00:00.000Z' });
           return api.saveStatus === 204 ? route.fulfill({ status: 204 }) : respond(items[index]);
@@ -243,6 +279,7 @@ test('contacts filter and update from list details on mobile without deletion or
   page,
 }) => {
   const api = await mockRequests(page);
+  api.me.permissions.push('user:read');
   api.saveStatus = 204;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/quan-tri/lien-he');
@@ -267,6 +304,7 @@ test('contacts filter and update from list details on mobile without deletion or
   await page.getByRole('button', { name: `Xem chi tiết ${contact.subject}` }).click();
   const panel = page.getByRole('dialog');
   await expect(panel.getByText(contact.message, { exact: true })).toBeVisible();
+  await expect(panel.getByRole('combobox', { name: 'Người phụ trách' })).toHaveCount(0);
   await expect(panel.getByLabel('Ghi chú nội bộ')).toHaveValue(contact.adminNote);
   await panel.getByRole('combobox', { name: 'Trạng thái xử lý' }).click();
   await page.getByRole('option', { name: 'Đã phản hồi', exact: true }).click();
@@ -288,6 +326,194 @@ test('contacts filter and update from list details on mobile without deletion or
   expect(
     api.requests.some((item) => item.method === 'GET' && item.path.endsWith(`/${contact._id}`)),
   ).toBe(false);
+  expect(api.requests.some((item) => item.path === '/admin/users')).toBe(false);
+});
+
+test('orders assign, reassign and clear active admins, retaining failed input and blocking duplicate saves', async ({
+  page,
+}) => {
+  const api = await mockRequests(page);
+  api.me.permissions.push('user:read');
+  await page.goto('/quan-tri/don-dat-mua');
+  const open = page.getByRole('button', { name: `Xem chi tiết ${order.code}` });
+  await open.click();
+  const panel = page.getByRole('dialog');
+  const assignee = panel.getByRole('combobox', { name: 'Người phụ trách' });
+  const adminLabel = `${admins[0].name} (${admins[0].email})`;
+  await expect(assignee).toBeEnabled();
+  await expect(assignee).toContainText('Chưa phân công');
+  await assignee.click();
+  await expect(page.getByRole('option')).toHaveText([
+    'Chưa phân công',
+    adminLabel,
+    admins[1].email,
+  ]);
+  await page.getByRole('option', { name: adminLabel, exact: true }).click();
+  api.saveStatus = 422;
+  await panel.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(panel.getByRole('alert')).toHaveText('Chưa lưu được thay đổi.');
+  await expect(assignee).toContainText(adminLabel);
+  api.saveStatus = 204;
+  let release!: () => void;
+  api.saveGate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await panel.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(assignee).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Đang lưu…' })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Hủy', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeVisible();
+  release();
+  await expect(panel).toHaveCount(0);
+  await open.click();
+  await expect(panel.locator('dd').filter({ hasText: adminLabel })).toBeVisible();
+  await expect(assignee).toContainText(adminLabel);
+  await assignee.click();
+  await page.getByRole('option', { name: admins[1].email, exact: true }).click();
+  await panel.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(panel).toHaveCount(0);
+  await open.click();
+  await expect(panel.locator('dd').filter({ hasText: admins[1].email })).toBeVisible();
+  await assignee.click();
+  await page.getByRole('option', { name: 'Chưa phân công', exact: true }).click();
+  await panel.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(panel).toHaveCount(0);
+  expect(api.orders[0].assignedToId).toBeNull();
+  expect(
+    api.requests.filter((item) => item.method === 'PATCH').map((item) => [item.path, item.body]),
+  ).toEqual(
+    [admins[0]._id, admins[0]._id, admins[1].id, null].map((assignedToId) => [
+      `/admin/order-requests/${order._id}`,
+      { status: order.status, adminNote: order.adminNote, assignedToId },
+    ]),
+  );
+  expect(api.requests.every((item) => item.authorization === `Bearer ${accessToken}`)).toBe(true);
+});
+
+test('assignment requires user read access while note updates preserve the existing assignee', async ({
+  page,
+}) => {
+  const api = await mockRequests(page);
+  api.orders[0].assignedToId = api.me.id;
+  await page.goto('/quan-tri/don-dat-mua');
+  await page.getByRole('button', { name: `Xem chi tiết ${order.code}` }).click();
+  const panel = page.getByRole('dialog');
+  await expect(panel.getByRole('combobox', { name: 'Người phụ trách' })).toBeDisabled();
+  await expect(panel.locator('dd').filter({ hasText: api.me.email })).toHaveText(
+    `${api.me.name} (${api.me.email})`,
+  );
+  await expect(panel.getByText('Bạn cần quyền user:read để chọn người phụ trách.')).toBeVisible();
+  await panel.getByLabel('Ghi chú nội bộ').fill('Ghi chú không đổi người phụ trách.');
+  await panel.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(panel).toHaveCount(0);
+  expect(api.orders[0].assignedToId).toBe(api.me.id);
+  expect(api.requests.find((item) => item.method === 'PATCH')?.body).toEqual({
+    status: order.status,
+    adminNote: 'Ghi chú không đổi người phụ trách.',
+  });
+  expect(api.requests.some((item) => item.path === '/admin/users')).toBe(false);
+});
+
+test('read-only orders resolve assignee names without exposing assignment controls', async ({
+  page,
+}) => {
+  const api = await mockRequests(page);
+  api.me.permissions = ['order_request:read', 'user:read'];
+  api.orders[0].assignedToId = admins[0]._id!;
+  await page.goto('/quan-tri/don-dat-mua');
+  await page.getByRole('button', { name: `Xem chi tiết ${order.code}` }).click();
+  const panel = page.getByRole('dialog');
+  await expect(panel.locator('dd').filter({ hasText: admins[0].email })).toHaveText(
+    `${admins[0].name} (${admins[0].email})`,
+  );
+  await expect(panel.getByRole('combobox', { name: 'Người phụ trách' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Lưu thay đổi' })).toHaveCount(0);
+  expect(api.requests.filter((item) => item.method !== 'GET')).toHaveLength(0);
+});
+
+for (const [label, assignedToId, expectedName] of [
+  ['inactive', admins[2]._id!, `${admins[2].name} (${admins[2].email})`],
+  ['missing', '674000000000000000000099', 'ID: 674000000000000000000099'],
+]) {
+  test(`${label} assignees remain visible and are preserved by unrelated updates`, async ({
+    page,
+  }) => {
+    const api = await mockRequests(page);
+    api.me.permissions.push('user:read');
+    api.orders[0].assignedToId = assignedToId;
+    await page.goto('/quan-tri/don-dat-mua');
+    await page.getByRole('button', { name: `Xem chi tiết ${order.code}` }).click();
+    const panel = page.getByRole('dialog');
+    const assignee = panel.getByRole('combobox', { name: 'Người phụ trách' });
+    await expect(assignee).toContainText(expectedName);
+    await expect(panel.locator('dd').filter({ hasText: expectedName })).toBeVisible();
+    await assignee.click();
+    await expect(page.getByRole('option', { name: expectedName, exact: true })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await page.keyboard.press('Escape');
+    await panel.getByLabel('Ghi chú nội bộ').fill('Giữ phân công hiện tại.');
+    await panel.getByRole('button', { name: 'Lưu thay đổi' }).click();
+    await expect(panel).toHaveCount(0);
+    expect(api.orders[0].assignedToId).toBe(assignedToId);
+    expect(api.requests.find((item) => item.method === 'PATCH')?.body).toEqual({
+      status: order.status,
+      adminNote: 'Giữ phân công hiện tại.',
+    });
+  });
+}
+
+test('assignee loading and retryable errors preserve edits, and empty options still allow clearing', async ({
+  page,
+}) => {
+  const api = await mockRequests(page);
+  api.me.permissions.push('user:read');
+  api.orders[0].assignedToId = admins[0]._id!;
+  api.usersStatus = 503;
+  let release!: () => void;
+  api.usersGate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/quan-tri/don-dat-mua');
+  await page.getByRole('button', { name: `Xem chi tiết ${order.code}` }).click();
+  const panel = page.getByRole('dialog');
+  const assignee = panel.getByRole('combobox', { name: 'Người phụ trách' });
+  await expect(panel.getByRole('status')).toContainText('Đang tải danh sách người phụ trách');
+  await expect(assignee).toBeDisabled();
+  await panel.getByLabel('Ghi chú nội bộ').fill('Lưu được khi danh sách lỗi.');
+  release();
+  await expect(panel.getByRole('alert')).toContainText('Không tải được người phụ trách');
+  await expect(assignee).toBeDisabled();
+  await expect(panel.getByLabel('Ghi chú nội bộ')).toHaveValue('Lưu được khi danh sách lỗi.');
+  await panel.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(panel).toHaveCount(0);
+  expect(api.requests.find((item) => item.method === 'PATCH')?.body).toEqual({
+    status: order.status,
+    adminNote: 'Lưu được khi danh sách lỗi.',
+  });
+  expect(api.orders[0].assignedToId).toBe(admins[0]._id);
+  await page.getByRole('button', { name: `Xem chi tiết ${order.code}` }).click();
+  await expect(panel.getByRole('alert')).toContainText('Không tải được người phụ trách');
+  api.usersStatus = 200;
+  api.users = [];
+  await panel.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(assignee).toBeEnabled();
+  await expect(
+    panel.getByText('Không có quản trị viên đang hoạt động. Bạn vẫn có thể bỏ phân công.'),
+  ).toBeVisible();
+  await assignee.click();
+  await page.getByRole('option', { name: 'Chưa phân công', exact: true }).click();
+  await expect(panel.getByRole('button', { name: 'Lưu thay đổi' })).toBeInViewport();
+  await panel.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(panel).toHaveCount(0);
+  expect(api.requests.filter((item) => item.method === 'PATCH').at(-1)?.body).toEqual({
+    status: order.status,
+    adminNote: 'Lưu được khi danh sách lỗi.',
+    assignedToId: null,
+  });
 });
 
 for (const [kind, route, label] of [
@@ -412,7 +638,7 @@ test('direct routes without read permission do not request data or expose naviga
   expect(api.requests.filter((item) => item.path !== '/admin/me')).toHaveLength(0);
 });
 
-test('super_admin inherits lead actions and terminal orders still allow note updates', async ({
+test('super_admin inherits lead actions and terminal orders allow note and assignee updates', async ({
   page,
 }) => {
   const api = await mockRequests(page);
@@ -427,11 +653,14 @@ test('super_admin inherits lead actions and terminal orders still allow note upd
   await expect(page.getByRole('option')).toHaveText(['Đã chốt']);
   await page.keyboard.press('Escape');
   await panel.getByLabel('Ghi chú nội bộ').fill('Đã bàn giao.');
+  await panel.getByRole('combobox', { name: 'Người phụ trách' }).click();
+  await page.getByRole('option', { name: admins[1].email, exact: true }).click();
   await panel.getByRole('button', { name: 'Lưu thay đổi' }).click();
   await expect(panel).toHaveCount(0);
   expect(api.requests.find((item) => item.method === 'PATCH')?.body).toEqual({
     status: 'converted',
     adminNote: 'Đã bàn giao.',
+    assignedToId: admins[1].id,
   });
   await page.goto('/quan-tri/lien-he');
   await page.getByRole('button', { name: /^Xem chi tiết/ }).click();

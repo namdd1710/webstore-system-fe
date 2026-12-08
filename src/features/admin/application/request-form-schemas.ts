@@ -50,11 +50,15 @@ const requestUpdateSchema = z.object({
   status: z.enum(REQUEST_STATUSES),
   adminNote: z.string().max(4000, 'Ghi chú không được vượt quá 4.000 ký tự.'),
 });
+const orderRequestUpdateSchema = requestUpdateSchema.extend({
+  assignedToId: z.string().min(1, 'Vui lòng chọn người phụ trách hợp lệ.').nullable().optional(),
+});
 
-export type RequestUpdateValues = z.infer<typeof requestUpdateSchema>;
+export type RequestUpdateValues = z.infer<typeof orderRequestUpdateSchema>;
 
 export function requestFormSchema(kind: RequestKind, currentStatus: RequestStatus) {
-  return requestUpdateSchema.refine(
+  const schema = kind === 'order' ? orderRequestUpdateSchema : requestUpdateSchema;
+  return schema.refine(
     ({ status }) => editableRequestStatuses(kind, currentStatus).includes(status),
     { path: ['status'], message: 'Không thể chuyển sang trạng thái này.' },
   );

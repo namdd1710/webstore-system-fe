@@ -25,6 +25,7 @@ import {
   type RequestUpdateValues,
 } from '../../application/request-form-schemas';
 import { useAdminOrderRequest } from '../../application/use-admin-requests';
+import { useAdminUsers } from '../../application/use-admin-users';
 import { hasPermission, useMe } from '../../application/use-me';
 import { authErrorMessage } from '../../infrastructure/auth-api';
 import { updateAdminRequest, type AdminRequest } from '../../infrastructure/requests-api';
@@ -82,15 +83,31 @@ export function RequestDetailPanel(props: DetailPanelProps) {
 function RequestEditor({ request, onClose, onSaved }: DetailPanelProps) {
   const { data: me } = useMe();
   const canUpdate = hasPermission(me, requestPermission(request.kind, 'update'));
+  const canReadUsers = hasPermission(me, 'user:read');
+  const users = useAdminUsers(request.kind === 'order');
+  const activeUsers = (users.data ?? []).filter((user) => user.status === 'active');
+  const assignedToId = request.kind === 'order' ? request.assignedToId : undefined;
+  const assignee =
+    users.data?.find((user) => user.id === assignedToId) ??
+    (assignedToId && (me?.id === assignedToId || me?._id === assignedToId) ? me : undefined);
+  const assigneeLabel = assignedToId
+    ? assignee
+      ? userLabel(assignee)
+      : `ID: ${assignedToId}`
+    : 'Chưa phân công';
   const statuses = editableRequestStatuses(request.kind, request.status);
   const {
     control,
     register,
     handleSubmit,
-    formState: { errors, isDirty, isSubmitting },
+    formState: { errors, dirtyFields, isDirty, isSubmitting },
   } = useForm<RequestUpdateValues>({
     resolver: zodResolver(requestFormSchema(request.kind, request.status)),
-    defaultValues: { status: request.status, adminNote: request.adminNote },
+    defaultValues: {
+      status: request.status,
+      adminNote: request.adminNote,
+      assignedToId: assignedToId ?? null,
+    },
   });
   const { ref: noteRef, ...noteField } = register('adminNote');
   const mutation = useMutation({
@@ -102,7 +119,13 @@ function RequestEditor({ request, onClose, onSaved }: DetailPanelProps) {
   async function submit(values: RequestUpdateValues) {
     if (!canUpdate || !isDirty || mutation.isPending) return;
     try {
-      await mutation.mutateAsync(values);
+      const { assignedToId: nextAssigneeId, ...fields } = values;
+      await mutation.mutateAsync({
+        ...fields,
+        ...(request.kind === 'order' && canReadUsers && dirtyFields.assignedToId
+          ? { assignedToId: nextAssigneeId }
+          : {}),
+      });
     } catch {
       // Keep the form open and retain input for a retry.
     }
@@ -131,7 +154,21 @@ function RequestEditor({ request, onClose, onSaved }: DetailPanelProps) {
             <Box>
               <RequestStatusChip status={request.status} />
             </Box>
-            <RequestSummary request={request} />
+            <RequestSummary request={request} assigneeLabel={assigneeLabel} />
+            {request.kind === 'order' &&
+              canReadUsers &&
+              (users.isPending ? (
+                <AdminLoading label="Đang tải danh sách người phụ trách…" />
+              ) : users.isError ? (
+                <AdminError
+                  title="Không tải được người phụ trách"
+                  message={authErrorMessage(
+                    users.error,
+                    'Vui lòng thử tải lại danh sách quản trị viên.',
+                  )}
+                  onRetry={() => void users.refetch()}
+                />
+              ) : null)}
             <Divider />
             {canUpdate ? (
               <Stack spacing={2.5}>
@@ -153,7 +190,7 @@ function RequestEditor({ request, onClose, onSaved }: DetailPanelProps) {
                       helperText={
                         errors.status?.message ||
                         (request.kind === 'order' && statuses.length === 1
-                          ? 'Đơn đã kết thúc xử lý. Bạn vẫn có thể cập nhật ghi chú.'
+                          ? 'Đơn đã kết thúc xử lý. Bạn vẫn có thể cập nhật ghi chú và người phụ trách.'
                           : 'Chọn trạng thái sau khi xử lý yêu cầu.')
                       }
                     >
@@ -165,6 +202,47 @@ function RequestEditor({ request, onClose, onSaved }: DetailPanelProps) {
                     </TextField>
                   )}
                 />
+                {request.kind === 'order' && (
+                  <Controller
+                    name="assignedToId"
+                    control={control}
+                    render={({ field: { ref, value, onChange, ...field } }) => (
+                      <TextField
+                        {...field}
+                        inputRef={ref}
+                        id="request-assignee"
+                        select
+                        fullWidth
+                        label="Người phụ trách"
+                        value={value ?? ''}
+                        onChange={(event) => onChange(event.target.value || null)}
+                        disabled={busy || !canReadUsers || !users.isSuccess}
+                        error={Boolean(errors.assignedToId)}
+                        helperText={
+                          errors.assignedToId?.message ||
+                          (!canReadUsers
+                            ? 'Bạn cần quyền user:read để chọn người phụ trách.'
+                            : users.isSuccess && !activeUsers.length
+                              ? 'Không có quản trị viên đang hoạt động. Bạn vẫn có thể bỏ phân công.'
+                              : 'Chọn quản trị viên đang hoạt động hoặc bỏ phân công.')
+                        }
+                        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+                      >
+                        <MenuItem value="">Chưa phân công</MenuItem>
+                        {assignedToId && !activeUsers.some((user) => user.id === assignedToId) && (
+                          <MenuItem value={assignedToId} disabled>
+                            {assigneeLabel}
+                          </MenuItem>
+                        )}
+                        {activeUsers.map((user) => (
+                          <MenuItem key={user.id} value={user.id}>
+                            {userLabel(user)}
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                    )}
+                  />
+                )}
                 <TextField
                   {...noteField}
                   inputRef={noteRef}
@@ -220,7 +298,17 @@ function DetailField({ label, value }: { label: string; value?: string | null })
   );
 }
 
-function RequestSummary({ request }: { request: AdminRequest }) {
+function userLabel(user: { name?: string; email: string }) {
+  return user.name ? `${user.name} (${user.email})` : user.email;
+}
+
+function RequestSummary({
+  request,
+  assigneeLabel,
+}: {
+  request: AdminRequest;
+  assigneeLabel: string;
+}) {
   const customer = requestCustomer(request);
   return (
     <Stack spacing={2.5}>
@@ -246,10 +334,7 @@ function RequestSummary({ request }: { request: AdminRequest }) {
               }
             />
             <DetailField label="Thời gian dự kiến" value={request.timeline} />
-            <DetailField
-              label="Phân công"
-              value={request.assignedToId ? 'Đã có người phụ trách' : 'Chưa phân công'}
-            />
+            <DetailField label="Phân công" value={assigneeLabel} />
             <DetailField
               label="Nguồn yêu cầu"
               value={

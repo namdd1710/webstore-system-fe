@@ -5,12 +5,12 @@ import { getRoles } from '../infrastructure/roles-api';
 import { getAdminUsers } from '../infrastructure/users-api';
 import { hasPermission, useMe } from './use-me';
 
-export function useAdminUsers() {
+export function useAdminUsers(enabled = true) {
   const { data: me, accessToken } = useMe();
   return useQuery({
     queryKey: ['admin', 'users', accessToken],
     queryFn: ({ signal }) => getAdminUsers(signal),
-    enabled: Boolean(accessToken) && hasPermission(me, 'user:read'),
+    enabled: enabled && Boolean(accessToken) && hasPermission(me, 'user:read'),
     retry: false,
   });
 }
